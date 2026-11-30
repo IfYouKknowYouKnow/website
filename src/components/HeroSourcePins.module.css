@@ -1,9 +1,10 @@
 .layer { position:absolute; z-index:3; inset:5px; container-type:inline-size; pointer-events:none; }
 .tile { position:absolute; z-index:2; display:grid; place-items:center; width:21%; aspect-ratio:1; padding:3.4%; background:#fff; border-radius:27%; box-shadow:0 10px 22px -8px #1f293759,0 1px 3px #1f29371f; transform:translate(-50%,-50%) rotate(3deg); animation:tileBump 12s var(--delay) infinite both; }
 .tile img { display:block; width:100%; height:100%; object-fit:contain; border-radius:0; }
-.pin { position:absolute; z-index:3; left:var(--px); top:var(--py); font-size:20px; font-size:clamp(11px,10.5cqw,24px); line-height:1; transform:translate(-50%,-50%); animation:pinX 12s var(--delay) infinite both,pinY 12s var(--delay) infinite both,pinShow 12s var(--delay) infinite both; }
+.pin { position:absolute; z-index:3; left:var(--px); top:var(--py); font-size:20px; font-size:clamp(11px,10.5cqw,24px); line-height:1; transform:translate(-50%,-50%); animation:pinMove 12s var(--delay) infinite both; }
+.lift { display:block; animation:pinArc 12s var(--delay) linear infinite both; }
 /* The emoji on a soft cloud, with the source in its top corner and a dot marking the spot. */
-.glyph { position:relative; display:grid; place-items:center; width:2.1em; height:1.7em; font-family:'Apple Color Emoji','Noto Color Emoji','Segoe UI Emoji',sans-serif; }
+.glyph { position:relative; display:grid; place-items:center; width:2.1em; height:1.7em; animation:pinShow 12s var(--delay) linear infinite both; font-family:'Apple Color Emoji','Noto Color Emoji','Segoe UI Emoji',sans-serif; }
 .glyph::before { content:''; position:absolute; z-index:-1; inset:.1em .16em; background:#fff; border-radius:50%; box-shadow:0 .12em .4em #1f293747,0 0 .2em #ffffff; }
 .glyph::after { content:''; position:absolute; left:50%; top:100%; width:.24em; height:.24em; margin:.06em 0 0 -.12em; background:#23252a; border:.04em solid #fff; border-radius:50%; }
 .badge { position:absolute; right:-.08em; top:-.3em; display:grid; place-items:center; width:.95em; height:.95em; padding:.13em; background:#fff; border-radius:50%; box-shadow:0 1px 3px #1f293740; }
@@ -11,30 +12,52 @@
 /* Landing: a ring and a few sparks, as in the app. */
 .burst { position:absolute; z-index:-2; left:50%; top:50%; width:1em; height:1em; margin:-.5em 0 0 -.5em; border:.1em solid var(--blue,#395a75); border-radius:50%; opacity:0; animation:burstRing 12s var(--delay) infinite both; }
 .burst::after { content:''; position:absolute; left:50%; top:50%; width:.14em; height:.14em; margin:-.07em 0 0 -.07em; background:var(--blue,#395a75); border-radius:50%; box-shadow:.92em .38em,.38em .92em,-.38em .92em,-.92em .38em,-.92em -.38em,-.38em -.92em,.38em -.92em,.92em -.38em; color:var(--blue,#395a75); }
-/* One 12-second loop per source: the flight takes about a second, then the pin stays. */
-@keyframes pinX {
-  0%,2% { left:var(--sx); animation-timing-function:cubic-bezier(.65,0,.35,1); }
-  10%,100% { left:var(--px); }
+/* One 12-second loop per source. The flight (2% to 12%, 1.2 s) is the lob from the app's onboarding:
+   a quadratic curve from the source to the spot, B(s) = start + s * (spot - start) + 2s(1 - s) * arc,
+   with s eased in and out. .pin travels the straight part; .lift adds the arc, sampled at 12 points. */
+@keyframes pinMove {
+  0%,2% { left:var(--sx); top:var(--sy); animation-timing-function:cubic-bezier(.65,0,.35,1); }
+  12%,100% { left:var(--px); top:var(--py); }
 }
-@keyframes pinY {
-  0%,2% { top:var(--sy); animation-timing-function:cubic-bezier(.33,1,.68,1); }
-  5.6% { top:var(--peak); animation-timing-function:cubic-bezier(.32,0,.67,0); }
-  10%,100% { top:var(--py); }
+@keyframes pinArc {
+  0%,2% { transform:translateY(calc(var(--arc) * 0.0000)); }
+  2.833% { transform:translateY(calc(var(--arc) * 0.0046)); }
+  3.667% { transform:translateY(calc(var(--arc) * 0.0364)); }
+  4.5% { transform:translateY(calc(var(--arc) * 0.1172)); }
+  5.333% { transform:translateY(calc(var(--arc) * 0.2524)); }
+  6.167% { transform:translateY(calc(var(--arc) * 0.4113)); }
+  7% { transform:translateY(calc(var(--arc) * 0.5000)); }
+  7.833% { transform:translateY(calc(var(--arc) * 0.4113)); }
+  8.667% { transform:translateY(calc(var(--arc) * 0.2524)); }
+  9.5% { transform:translateY(calc(var(--arc) * 0.1172)); }
+  10.33% { transform:translateY(calc(var(--arc) * 0.0364)); }
+  11.17% { transform:translateY(calc(var(--arc) * 0.0046)); }
+  12%,100% { transform:translateY(calc(var(--arc) * 0.0000)); }
 }
+/* The pin swells towards the viewer in mid-air, arrives large, then squashes into place. */
 @keyframes pinShow {
-  0%,2% { opacity:0; transform:translate(-50%,-50%) scale(.45); }
-  3% { opacity:1; }
-  6% { transform:translate(-50%,-50%) scale(1.7); }
-  10% { transform:translate(-50%,-50%) scale(1.45); }
-  12% { transform:translate(-50%,-50%) scale(.88); }
-  13.6% { transform:translate(-50%,-50%) scale(1.07); }
-  15%,86% { opacity:1; transform:translate(-50%,-50%) scale(1); }
-  91%,100% { opacity:0; transform:translate(-50%,-50%) scale(.6); }
+  0%,2% { opacity:0; transform:scale(0.500) rotate(-0.00deg); }
+  2.833% { opacity:1; transform:scale(0.773) rotate(-1.81deg); }
+  3.667% { transform:scale(1.033) rotate(-3.50deg); }
+  4.5% { transform:scale(1.268) rotate(-4.95deg); }
+  5.333% { transform:scale(1.466) rotate(-6.06deg); }
+  6.167% { transform:scale(1.620) rotate(-6.76deg); }
+  7% { transform:scale(1.725) rotate(-7.00deg); }
+  7.833% { transform:scale(1.779) rotate(-6.76deg); }
+  8.667% { transform:scale(1.783) rotate(-6.06deg); }
+  9.5% { transform:scale(1.743) rotate(-4.95deg); }
+  10.33% { transform:scale(1.667) rotate(-3.50deg); }
+  11.17% { transform:scale(1.565) rotate(-1.81deg); }
+  12% { transform:scale(1.450) rotate(-0.00deg); animation-timing-function:cubic-bezier(.33,1,.68,1); }
+  13.7% { transform:scale(.88); animation-timing-function:ease-in-out; }
+  15.3% { transform:scale(1.07); animation-timing-function:ease-out; }
+  17%,86% { opacity:1; transform:scale(1); animation-timing-function:ease-in; }
+  91%,100% { opacity:0; transform:scale(.6); }
 }
 @keyframes burstRing {
-  0%,10% { opacity:0; transform:scale(1.2); }
-  10.5% { opacity:.6; }
-  15%,100% { opacity:0; transform:scale(3.3); }
+  0%,12% { opacity:0; transform:scale(1.2); }
+  12.5% { opacity:.6; }
+  17.5%,100% { opacity:0; transform:scale(3.3); }
 }
 @keyframes tileBump {
   0%,1% { transform:translate(-50%,-50%) rotate(3deg) scale(1); }
@@ -42,5 +65,5 @@
   5%,100% { transform:translate(-50%,-50%) rotate(3deg) scale(1); }
 }
 @media(prefers-reduced-motion:reduce) {
-  .tile,.pin,.burst { animation:none; }
+  .tile,.pin,.lift,.glyph,.burst { animation:none; }
 }
