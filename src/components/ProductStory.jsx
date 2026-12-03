@@ -30,7 +30,7 @@ const CHAPTERS = [
     description: msg('A quiet café to work from. A cosy bar for a first date. Describe what you have in mind and let AI help you find the right place on your map.'),
     detail: msg('Search by vibe with AI'),
     src: '/images/youknow-search-20261015.webp',
-    alt: msg('The YouKnow app’s natural-language search, with filters for people, curations, food, drinks and opening times.'),
+    alt: msg('The YouKnow app’s natural-language search, with filters for friends and the guides you follow, and recent searches.'),
     note: msg('Your plans, in your own words.'),
   },
 ]

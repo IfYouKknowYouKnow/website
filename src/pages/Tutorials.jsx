@@ -41,7 +41,7 @@ const TUTORIALS = [
     screenshots: [
       {
         src: '/images/google-maps-list-import.webp',
-        alt: msg('YouKnow Google Maps list import: paste a list link, select or deselect places, choose Want to go or Recommended, and save your selection.'),
+        alt: msg('YouKnow Google Maps import screen: paste a public list link and preview the list before saving its places.'),
       },
     ],
     mediaVariant: 'googleMapsMedia',
