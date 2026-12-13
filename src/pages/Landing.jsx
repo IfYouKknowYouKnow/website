@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FALLBACK_STATS, getFaqItems, initialLandingStats } from '../landingContent'
 import { usePageMetadata } from '../usePageMetadata'
-import { appStoreHref, openIOSAppStore } from '../appStoreLink'
+import { APP_STORE_URL, appStoreHref, openIOSAppStore } from '../appStoreLink'
 import ProductStory from '../components/ProductStory'
 import Personalization from '../components/Personalization'
 import HeroRecommendations from '../components/HeroRecommendations'
@@ -42,6 +42,13 @@ function AppIdentity() {
   </div>
 }
 
+// Phones go straight to their own store; anything else goes to the download section.
+function mobileStoreLink() {
+  if (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '')) return { href: ANDROID_PLAY_STORE_URL }
+  const href = appStoreHref()
+  return href === APP_STORE_URL ? { href: '#download' } : { href, onClick: openIOSAppStore }
+}
+
 function StoreButtons() {
   const { tr } = useI18n()
   return <div className={styles.storeButtons}>
@@ -59,10 +66,17 @@ const COLLECTION_FEATURES = [
   { number: '02', title: msg('Organize your own recommendations'), text: msg('Want to go. Already love. Keep your places together, ready for the right moment.'), src: '/images/youknow-profile-20261015.webp', alt: msg('YouKnow profile with recommended places, a wishlist and filters.'), theme: 'blue', icon: 'bookmark' },
   { number: '03', title: msg('Create and follow curations'), text: msg('Your personal shortlist, a friend’s collection, or an independent guide. Good taste comes in many forms.'), src: '/images/youknow-curations-editorial-860.webp', srcSet: '/images/youknow-curations-editorial-430.webp 430w, /images/youknow-curations-editorial-860.webp 860w', alt: msg('YouKnow curations showing the MICHELIN Guide, 50 Best Restaurants and La Liste.'), theme: 'green', icon: 'map' },
 ]
+// Most recommended public places per city, 2026-12-13. Milan, Paris and Tokyo read theirs
+// from the community snapshot instead.
+const TOP_PICKS = {
+  zurich: ['BQM Kulturcafé & Bar', 'Hiltl Dachterrasse', 'Haus Hiltl'],
+  geneva: ['Soï', 'Suahoy', 'Le Dim Sum Gourmand'],
+  berlin: ['Weinblatt', 'Atlas Café', 'Akatsuki Sushi'],
+}
 const CITY_GUIDES = [
-  { slug: 'zurich', href: '/zurich/', image: '/images/cities/zurich-app-860.webp', mood: msg('Coffee stops. Dinner plans. Your people’s picks.'), alt: msg('YouKnow’s Zurich city view, showing the map, category filters and recommended places.') },
-  { slug: 'geneva', href: '/geneva/', image: '/images/cities/geneva-app-860.webp', mood: msg('A little local knowledge, ready when you land.'), alt: msg('YouKnow’s Geneva city view, showing the lakeside map and a list of places to explore.') },
-  { slug: 'berlin', href: '/berlin/', image: '/images/cities/berlin-app-860.webp', mood: msg('Good food. Late nights. One city map.'), alt: msg('YouKnow’s Berlin city view, showing the map and recommendations including Gropius Bau and Bellboy Bar.') },
+  { slug: 'zurich', href: '/zurich/', image: '/images/cities/zurich-app-860.webp', mood: msg('Coffee stops. Dinner plans. Your people’s picks.'), alt: msg('YouKnow’s Zurich city view, showing the map, category filters and recommended places.'), picks: TOP_PICKS.zurich },
+  { slug: 'geneva', href: '/geneva/', image: '/images/cities/geneva-app-860.webp', mood: msg('A little local knowledge, ready when you land.'), alt: msg('YouKnow’s Geneva city view, showing the lakeside map and a list of places to explore.'), picks: TOP_PICKS.geneva },
+  { slug: 'berlin', href: '/berlin/', image: '/images/cities/berlin-app-860.webp', mood: msg('Good food. Late nights. One city map.'), alt: msg('YouKnow’s Berlin city view, showing the map and recommendations including Gropius Bau and Bellboy Bar.'), picks: TOP_PICKS.berlin },
   { slug: 'milan', href: '/milan/', image: '/images/cities/milan-app-860.webp', mood: msg('Aperitivo plans. Long dinners. Good company.'), alt: msg('YouKnow’s Milan city view, with the map and its Top picks list.'), picks: communityPlaces.milan.slice(0, 3).map(place => place.name) },
   { slug: 'paris', href: '/paris/', image: '/images/cities/paris-app-860.webp', mood: msg('Bistros, wine bars and your next favourite address.'), alt: msg('YouKnow’s Paris city view, with the map and its Top picks list.'), picks: communityPlaces.paris.slice(0, 3).map(place => place.name) },
   { slug: 'tokyo', href: '/tokyo/', image: '/images/cities/tokyo-app-860.webp', mood: msg('Dinner, discoveries and nights worth sharing.'), alt: msg('YouKnow’s Tokyo city view, with the map and its Top picks list.'), picks: communityPlaces.tokyo.slice(0, 3).map(place => place.name) },
@@ -180,6 +194,7 @@ export default function Landing({ initialStats } = {}) {
   const [curatorToast, setCuratorToast] = useState('')
   const [stats, setStats] = useState(() => initialStats || initialLandingStats())
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [showStickyCta, setShowStickyCta] = useState(false)
   const pageRef = useRef(null)
   const cityScrollerRef = useRef(null)
   const [cityScroll, setCityScroll] = useState({ start: true, end: false })
@@ -202,6 +217,24 @@ export default function Landing({ initialStats } = {}) {
     scroller.addEventListener('scroll', update, { passive: true })
     update()
     return () => { resize.disconnect(); scroller.removeEventListener('scroll', update) }
+  }, [])
+
+  useEffect(() => {
+    const page = pageRef.current
+    const hero = page.querySelector('[data-hero]')
+    const download = page.querySelector('#download')
+    const seen = { hero: true, download: false }
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.target === hero) seen.hero = entry.isIntersecting
+        // Stays hidden from the download section down to the end of the page.
+        else seen.download = entry.isIntersecting || entry.boundingClientRect.top < 0
+      })
+      setShowStickyCta(!seen.hero && !seen.download)
+    })
+    observer.observe(hero)
+    observer.observe(download)
+    return () => observer.disconnect()
   }, [])
 
   function scrollCities(direction) {
@@ -353,12 +386,11 @@ export default function Landing({ initialStats } = {}) {
             <span className={styles.desktopHeroDescription}>{tr('Save the places you love. Find your next favourites through people who get you.')}</span>
             <span className={styles.mobileHeroDescription}>{tr('Good places, from people you trust.')}</span>
           </p>
-          <div className={styles.heroActions}>
-            <a className={styles.primaryButton} href="#download">{tr('Get YouKnow')}</a>
-            <a className={styles.heroExplore} href="#how-it-works">{tr('Explore the app')}{' '}<span aria-hidden="true">↓</span></a>
-          </div>
           <StoreButtons />
           <span className={styles.freeNote}>{tr('Completely free. On iOS & Android.')}</span>
+          <div className={styles.heroActions}>
+            <a className={styles.heroExplore} href="#how-it-works">{tr('Explore the app')}{' '}<span aria-hidden="true">↓</span></a>
+          </div>
         </div>
         <div className={styles.heroVisual} data-mood={heroMood}>
           <div className={styles.visualHeading}><span>{tr('Find your next favourite.')}</span><span>{tr('Pick a mood')}</span></div>
@@ -401,7 +433,7 @@ export default function Landing({ initialStats } = {}) {
         </div>
         <div className={styles.featureGrid}>
           {COLLECTION_FEATURES.map(feature => <article className={styles.featureCard} data-theme={feature.theme} key={feature.number} data-reveal>
-            <div className={styles.cardTop}><Icon name={feature.icon} /><span>{tr('Made for your map')}</span></div>
+            <div className={styles.cardTop}><Icon name={feature.icon} /></div>
             <h3>{tr(feature.title)}</h3><p>{tr(feature.text)}</p>
             <div className={styles.cardScreen}><img src={feature.src} srcSet={feature.srcSet} sizes={feature.srcSet ? '240px' : undefined} alt={tr(feature.alt)} width="1290" height="2796" loading="lazy" decoding="async" /></div>
           </article>)}
@@ -433,7 +465,7 @@ export default function Landing({ initialStats } = {}) {
               scrollCities(event.key === 'ArrowRight' ? 1 : -1)
             }
           }}>{CITY_GUIDES.map((guide) => <Link className={styles.cityCard} to={guide.href} key={guide.slug} data-reveal>
-            <div className={styles.cityImage}><img src={guide.image} srcSet={`${guide.image.replace('-860.webp', '-430.webp')} 430w, ${guide.image} 860w`} sizes="230px" alt={tr(guide.alt)} width="1290" height="2796" loading="lazy" decoding="async" /><span className={styles.cityBadge}>{tr('Your next stop')}</span><span className={styles.cityArrow}><Icon /></span></div>
+            <div className={styles.cityImage}><img src={guide.image} srcSet={`${guide.image.replace('-860.webp', '-430.webp')} 430w, ${guide.image} 860w`} sizes="230px" alt={tr(guide.alt)} width="1290" height="2796" loading="lazy" decoding="async" /><span className={styles.cityArrow}><Icon /></span></div>
             <div className={styles.cityCopy}><h3>{copy.cities[guide.slug]}</h3><p>{tr(guide.mood)}</p>{guide.picks && <p className={styles.cityCommunityPicks}><span>{tr('COMMUNITY PICKS')}</span>{guide.picks.join(' · ')}</p>}</div>
           </Link>)}</div>
           <nav className={styles.cityDirectory} aria-label={tr('City guides by category')}>
@@ -480,6 +512,12 @@ export default function Landing({ initialStats } = {}) {
         <div className={styles.wrap} data-reveal><span className={styles.eyebrow}>{tr('TAKE GOOD TASTE WITH YOU')}</span><h2 id="download-heading">{tr('Your next favourite.')}<br /><span>{tr('Already on the map.')}</span></h2><div className={styles.downloadBottom}><p>{tr('Start with a place you already love.')}<br />{tr('See where your people take you.')}</p><div><AppIdentity /><StoreButtons /><span className={styles.freeNote}>{tr('Free to download. On iOS & Android.')}</span></div></div></div>
       </section>
     </main>
+
+    <div className={styles.stickyCta} data-show={showStickyCta}>
+      <img src="/icons/youknow-icon-192.png" alt="" width="40" height="40" />
+      <strong>YouKnow Map</strong>
+      <a {...mobileStoreLink()} tabIndex={showStickyCta ? undefined : -1}>{tr('Get YouKnow')}</a>
+    </div>
 
     <footer className={styles.footer}>
       <div className={styles.wrap}>
